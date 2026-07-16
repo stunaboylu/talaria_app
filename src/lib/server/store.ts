@@ -4,6 +4,7 @@ import { CATALOG } from "@/lib/catalog";
 import { hashPassword, type Role } from "./auth";
 import { DEFAULT_BRANDING, HEX_RE, type Branding } from "@/lib/theme";
 import { chunkText } from "@/lib/rag";
+import { embedTexts } from "./embed";
 
 /**
  * MOCK in-memory veri deposu — geliştirme/demo için.
@@ -38,7 +39,7 @@ export interface Merchant {
   onboarded: boolean;
   activeLoraId: string | null;
   branding: Branding; // white-label: palet + logo + attribution
-  guidelines: { text: string; chunks: string[]; updatedAt: string | null }; // Brand Guidelines (RAG)
+  guidelines: { text: string; chunks: string[]; embeddings: number[][]; updatedAt: string | null }; // Brand Guidelines (RAG)
   optionSets: MerchantOptionSet[]; // Studio Ayarları (M3) — merchant'a özel seçenek setleri
 }
 
@@ -117,7 +118,7 @@ function seed(): DB {
     onboarded: true,
     activeLoraId: null,
     branding: { ...DEFAULT_BRANDING },
-    guidelines: { text: "", chunks: [], updatedAt: null },
+    guidelines: { text: "", chunks: [], embeddings: [], updatedAt: null },
     optionSets: defaultOptionSets(),
   };
   return {
@@ -292,12 +293,17 @@ export function removeUser(merchantId: string, userId: string): boolean {
 }
 
 // ---- Brand Guidelines (RAG) ----
-export function setGuidelines(merchantId: string, text: string): { chunks: number } | undefined {
+export async function setGuidelines(
+  merchantId: string, text: string,
+): Promise<{ chunks: number; embedded: boolean } | undefined> {
   const m = getMerchant(merchantId);
   if (!m) return undefined;
   const clean = text.slice(0, 60000); // üst sınır
-  m.guidelines = { text: clean, chunks: clean.trim() ? chunkText(clean) : [], updatedAt: new Date().toISOString() };
-  return { chunks: m.guidelines.chunks.length };
+  const chunks = clean.trim() ? chunkText(clean) : [];
+  // Semantik retrieval için chunk embeddings (anahtar yoksa boş → lexical fallback)
+  const embeddings = chunks.length ? (await embedTexts(chunks)) ?? [] : [];
+  m.guidelines = { text: clean, chunks, embeddings, updatedAt: new Date().toISOString() };
+  return { chunks: chunks.length, embedded: embeddings.length === chunks.length && chunks.length > 0 };
 }
 export function getGuidelines(merchantId: string) {
   return getMerchant(merchantId)?.guidelines;

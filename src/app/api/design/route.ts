@@ -4,7 +4,8 @@ import { moderateText } from "@/lib/server/moderation";
 import { enrichPrompt } from "@/lib/server/enrich";
 import { renderJewelry } from "@/lib/server/render";
 import { getMerchant, updateMerchant, isDomainAllowed, resolveHint, resolveLabel, getGuidelines } from "@/lib/server/store";
-import { retrieve } from "@/lib/rag";
+import { retrieve, retrieveByVectors } from "@/lib/rag";
+import { embedOne } from "@/lib/server/embed";
 
 /**
  * Design pipeline (backend-plan.md §2):
@@ -71,8 +72,17 @@ export async function POST(req: NextRequest): Promise<NextResponse<DesignApiResp
 
     // RAG: Brand Guidelines'tan bu seçime ilgili kuralları çek (varsa)
     const g = getGuidelines(merchantId);
-    const query = `${resolved.styleHint} ${resolved.metalHint} ${resolved.stoneHint} ${sel.freeText}`;
-    const hits = retrieve(g?.chunks ?? [], query, 3);
+    let hits: { text: string; score: number }[] = [];
+    if (g?.chunks.length) {
+      const query = `${resolved.styleHint} ${resolved.metalHint} ${resolved.stoneHint} ${sel.freeText}`;
+      // Semantik (embeddings) → diller arası; başarısızsa lexical'a düş
+      if (g.embeddings.length === g.chunks.length) {
+        const qv = await embedOne(query);
+        hits = qv ? retrieveByVectors(g.chunks, g.embeddings, qv, 3) : retrieve(g.chunks, query, 3);
+      } else {
+        hits = retrieve(g.chunks, query, 3);
+      }
+    }
     const brandContext = hits.length ? hits.map((h) => h.text).join(" • ") : undefined;
 
     // ENRICH (Gemini → mock fallback), marka rehberi enjekte edilir

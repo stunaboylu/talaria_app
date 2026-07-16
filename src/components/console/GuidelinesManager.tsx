@@ -7,17 +7,37 @@ import { Button } from "@/components/ui/Button";
 interface Hit { text: string; score: number }
 
 export function GuidelinesManager({
-  initialText, initialChunks,
+  initialText, initialChunks, initialEmbedded,
 }: {
   initialText: string;
   initialChunks: number;
+  initialEmbedded: boolean;
 }) {
   const [text, setText] = useState(initialText);
   const [chunks, setChunks] = useState(initialChunks);
+  const [embedded, setEmbedded] = useState(initialEmbedded);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("rose gold vintage emerald ince");
   const [hits, setHits] = useState<Hit[] | null>(null);
+
+  async function upload(file: File) {
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/guidelines", { method: "POST", body: fd });
+      const d = await res.json();
+      if (d.ok) {
+        setText(d.text ?? ""); setChunks(d.chunks); setEmbedded(d.embedded);
+        setSaved(true); setTimeout(() => setSaved(false), 1500);
+      } else {
+        alert(d.error ?? "Yükleme başarısız.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function call(payload: Record<string, unknown>) {
     setBusy(true);
@@ -35,11 +55,11 @@ export function GuidelinesManager({
 
   async function save() {
     const d = await call({ action: "save", text });
-    if (d.ok) { setChunks(d.chunks); setSaved(true); setTimeout(() => setSaved(false), 1500); }
+    if (d.ok) { setChunks(d.chunks); setEmbedded(d.embedded); setSaved(true); setTimeout(() => setSaved(false), 1500); }
   }
   async function clear() {
     const d = await call({ action: "clear" });
-    if (d.ok) { setText(""); setChunks(0); setHits(null); }
+    if (d.ok) { setText(""); setChunks(0); setEmbedded(false); setHits(null); }
   }
   async function preview() {
     const d = await call({ action: "preview", query });
@@ -52,12 +72,30 @@ export function GuidelinesManager({
       <Card>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-display text-xl">Marka Tasarım Rehberi</h2>
-          <span className="text-xs text-muted">{chunks} parça</span>
+          <span className="text-xs text-muted">
+            {chunks} parça
+            {chunks > 0 && (
+              <span className={`ml-2 rounded-pill border px-2 py-0.5 ${embedded ? "border-primary/50 text-primary" : "border-border text-muted"}`}>
+                {embedded ? "semantik (embeddings)" : "lexical"}
+              </span>
+            )}
+          </span>
         </div>
         <p className="text-sm text-muted mb-3">
-          Markanın yazılı kurallarını yapıştır (izinli metaller, imza motifler, yasaklar, ton,
-          malzeme). Bu kurallar her tasarımda ilgili kısımları çekilip prompt'a enjekte edilir (RAG).
+          Markanın yazılı kurallarını yapıştır ya da <strong>PDF/TXT/MD</strong> yükle. Bu kurallar
+          her tasarımda ilgili kısımları çekilip (RAG) prompt'a enjekte edilir. Semantik retrieval
+          diller arası çalışır (Türkçe kural ↔ İngilizce seçim).
         </p>
+
+        <label className="mb-3 block">
+          <span className="text-xs uppercase text-muted">Doküman yükle (PDF / TXT / MD)</span>
+          <input
+            type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+            disabled={busy}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }}
+            className="mt-1 block w-full text-sm text-muted file:mr-3 file:rounded-button file:border-0 file:bg-primary file:px-3 file:py-2 file:text-on-primary"
+          />
+        </label>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}

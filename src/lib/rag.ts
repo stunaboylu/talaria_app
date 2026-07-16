@@ -64,3 +64,27 @@ export function retrieve(chunks: string[], query: string, k = 3): { text: string
     .sort((a, b) => b.score - a.score)
     .slice(0, k);
 }
+
+// ---- Semantik retrieval (embeddings) ----
+
+/** Kosinüs benzerliği. */
+export function cosine(a: number[], b: number[]): number {
+  let dot = 0, na = 0, nb = 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+  return dot / (Math.sqrt(na) * Math.sqrt(nb) + 1e-9);
+}
+
+/**
+ * Sorgu vektörüne en yakın k parça (kosinüs). minScore altındakiler elenir.
+ * Semantik olduğu için diller arası çalışır (İngilizce sorgu ↔ Türkçe kural).
+ */
+export function retrieveByVectors(
+  chunks: string[], vecs: number[][], queryVec: number[], k = 3, minScore = 0.4,
+): { text: string; score: number }[] {
+  return chunks
+    .map((text, i) => ({ text, score: vecs[i] ? cosine(queryVec, vecs[i]) : 0 }))
+    .filter((s) => s.score >= minScore)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, k);
+}
