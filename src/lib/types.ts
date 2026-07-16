@@ -37,5 +37,6 @@ export interface DesignApiResponse {
   ok: boolean;
   enriched?: EnrichedPrompt;
   render?: RenderResult;
+  guidelineApplied?: boolean;
   error?: string;
 }

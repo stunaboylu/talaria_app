@@ -3,6 +3,7 @@ import type { Selections } from "@/lib/types";
 import { CATALOG } from "@/lib/catalog";
 import { hashPassword, type Role } from "./auth";
 import { DEFAULT_BRANDING, HEX_RE, type Branding } from "@/lib/theme";
+import { chunkText } from "@/lib/rag";
 
 /**
  * MOCK in-memory veri deposu — geliştirme/demo için.
@@ -37,6 +38,7 @@ export interface Merchant {
   onboarded: boolean;
   activeLoraId: string | null;
   branding: Branding; // white-label: palet + logo + attribution
+  guidelines: { text: string; chunks: string[]; updatedAt: string | null }; // Brand Guidelines (RAG)
   optionSets: MerchantOptionSet[]; // Studio Ayarları (M3) — merchant'a özel seçenek setleri
 }
 
@@ -115,6 +117,7 @@ function seed(): DB {
     onboarded: true,
     activeLoraId: null,
     branding: { ...DEFAULT_BRANDING },
+    guidelines: { text: "", chunks: [], updatedAt: null },
     optionSets: defaultOptionSets(),
   };
   return {
@@ -286,6 +289,18 @@ export function removeUser(merchantId: string, userId: string): boolean {
   if (!u || u.role === "owner") return false; // owner silinemez
   d.users = d.users.filter((x) => x.id !== userId);
   return true;
+}
+
+// ---- Brand Guidelines (RAG) ----
+export function setGuidelines(merchantId: string, text: string): { chunks: number } | undefined {
+  const m = getMerchant(merchantId);
+  if (!m) return undefined;
+  const clean = text.slice(0, 60000); // üst sınır
+  m.guidelines = { text: clean, chunks: clean.trim() ? chunkText(clean) : [], updatedAt: new Date().toISOString() };
+  return { chunks: m.guidelines.chunks.length };
+}
+export function getGuidelines(merchantId: string) {
+  return getMerchant(merchantId)?.guidelines;
 }
 
 // ---- Studio option sets (M3) ----

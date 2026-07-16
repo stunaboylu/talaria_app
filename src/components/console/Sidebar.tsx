@@ -12,6 +12,7 @@ const NAV: { href: string; label: string; icon: string; badge?: string; adminOnl
   { href: "/app/analytics", label: "Analytics", icon: "◔" },
   { href: "/app/studio", label: "Studio Ayarları", icon: "⚙" },
   { href: "/app/genetics", label: "Brand Genetics", icon: "✦", badge: "Premium" },
+  { href: "/app/guidelines", label: "Brand Guidelines", icon: "📖", adminOnly: true },
   { href: "/app/embed", label: "Embed & API", icon: "</>" },
   { href: "/app/team", label: "Team & Roles", icon: "👥", adminOnly: true },
   { href: "/app/billing", label: "Billing", icon: "▤" },

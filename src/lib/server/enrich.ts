@@ -26,25 +26,31 @@ const SYSTEM =
  * GÜVENLİK: serbest metin sistem talimatından AYRI, "user" mesajında taşınır; çıktı
  * şema ile doğrulanır (backend-plan.md §6 prompt-injection guardrail).
  */
-export async function enrichPrompt(sel: Selections, r: ResolvedSelection): Promise<EnrichedPrompt> {
+export async function enrichPrompt(
+  sel: Selections, r: ResolvedSelection, brandContext?: string,
+): Promise<EnrichedPrompt> {
   const userPayload = JSON.stringify({
     metal: r.metalHint, style: r.styleHint, stone: r.stoneHint, wish: sel.freeText || "(yok)",
   });
+  // Brand Guidelines (RAG) → sistem talimatına marka kuralları eklenir (çelişkide öncelikli).
+  const system = brandContext
+    ? `${SYSTEM}\n\nMARKA REHBERİ — bu kurallara mutlaka uy, çelişki olursa bunlar öncelikli:\n${brandContext}`
+    : SYSTEM;
 
   if (process.env.GEMINI_API_KEY) {
-    const out = await enrichGemini(userPayload, sel, r, process.env.GEMINI_API_KEY);
+    const out = await enrichGemini(userPayload, system, sel, r, process.env.GEMINI_API_KEY);
     if (out) return out;
   }
   if (process.env.OPENAI_API_KEY) {
-    const out = await enrichOpenAI(userPayload, sel, r, process.env.OPENAI_API_KEY);
+    const out = await enrichOpenAI(userPayload, system, sel, r, process.env.OPENAI_API_KEY);
     if (out) return out;
   }
-  return templateEnrich(sel, r);
+  return templateEnrich(sel, r, brandContext);
 }
 
-/** Google Gemini — gemini-2.5-flash, JSON çıktı. */
+/** Google Gemini — gemini-flash-latest, JSON çıktı. */
 async function enrichGemini(
-  userPayload: string, sel: Selections, r: ResolvedSelection, apiKey: string,
+  userPayload: string, system: string, sel: Selections, r: ResolvedSelection, apiKey: string,
 ): Promise<EnrichedPrompt | null> {
   try {
     const res = await fetch(
@@ -54,7 +60,7 @@ async function enrichGemini(
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
+          systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text: userPayload }] }],
           generationConfig: { temperature: 0.7, responseMimeType: "application/json" },
         }),
@@ -72,7 +78,7 @@ async function enrichGemini(
 
 /** OpenAI — gpt-4o-mini (yedek). */
 async function enrichOpenAI(
-  userPayload: string, sel: Selections, r: ResolvedSelection, apiKey: string,
+  userPayload: string, system: string, sel: Selections, r: ResolvedSelection, apiKey: string,
 ): Promise<EnrichedPrompt | null> {
   try {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -83,7 +89,7 @@ async function enrichOpenAI(
         temperature: 0.7,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: SYSTEM },
+          { role: "system", content: system },
           { role: "user", content: userPayload },
         ],
       }),
@@ -121,13 +127,14 @@ function validate(raw: unknown, sel: Selections, r: ResolvedSelection): Enriched
 }
 
 /** Anahtarsız / hata durumunda deterministik prompt. */
-function templateEnrich(sel: Selections, r: ResolvedSelection): EnrichedPrompt {
+function templateEnrich(sel: Selections, r: ResolvedSelection, brandContext?: string): EnrichedPrompt {
   const wish = sel.freeText ? `, inspired by: ${sel.freeText}` : "";
+  const brand = brandContext ? ` Brand guidelines to follow: ${brandContext}.` : "";
   return {
     prompt:
       `A luxurious ${r.styleHint} fine jewelry piece in ${r.metalHint}, featuring a ${r.stoneHint}${wish}. ` +
       `Studio product photography, soft gold rim light, macro detail, ultra sharp, ` +
-      `elegant showcase presentation on dark background, photorealistic, 8k.`,
+      `elegant showcase presentation on dark background, photorealistic, 8k.${brand}`,
     negativePrompt: "blurry, low quality, deformed, text, watermark, cluttered",
     attrs: {
       subject: "fine jewelry piece",

@@ -3,7 +3,8 @@ import type { DesignApiResponse, Selections } from "@/lib/types";
 import { moderateText } from "@/lib/server/moderation";
 import { enrichPrompt } from "@/lib/server/enrich";
 import { renderJewelry } from "@/lib/server/render";
-import { getMerchant, updateMerchant, isDomainAllowed, resolveHint, resolveLabel } from "@/lib/server/store";
+import { getMerchant, updateMerchant, isDomainAllowed, resolveHint, resolveLabel, getGuidelines } from "@/lib/server/store";
+import { retrieve } from "@/lib/rag";
 
 /**
  * Design pipeline (backend-plan.md §2):
@@ -68,8 +69,14 @@ export async function POST(req: NextRequest): Promise<NextResponse<DesignApiResp
       stoneLabel: resolveLabel(merchantId, "stone", sel.stone),
     };
 
-    // ENRICH (gpt-4o-mini → mock fallback)
-    const enriched = await enrichPrompt(sel, resolved);
+    // RAG: Brand Guidelines'tan bu seçime ilgili kuralları çek (varsa)
+    const g = getGuidelines(merchantId);
+    const query = `${resolved.styleHint} ${resolved.metalHint} ${resolved.stoneHint} ${sel.freeText}`;
+    const hits = retrieve(g?.chunks ?? [], query, 3);
+    const brandContext = hits.length ? hits.map((h) => h.text).join(" • ") : undefined;
+
+    // ENRICH (Gemini → mock fallback), marka rehberi enjekte edilir
+    const enriched = await enrichPrompt(sel, resolved, brandContext);
     // RENDER (Flux.1 Dev [+ marka LoRA] → mock fallback)
     const render = await renderJewelry(enriched, {
       count: 2,
@@ -79,7 +86,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<DesignApiResp
     // Kredi düş (varyasyon başına 1) — maliyet görünürlüğü (M1/M6).
     updateMerchant(merchantId, { credits: Math.max(0, merchant.credits - render.images.length) });
 
-    return NextResponse.json({ ok: true, enriched, render });
+    return NextResponse.json({ ok: true, enriched, render, guidelineApplied: hits.length > 0 });
   } catch {
     return NextResponse.json(
       { ok: false, error: "Render sırasında beklenmeyen bir hata oluştu." },
