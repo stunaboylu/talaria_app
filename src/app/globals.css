@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Talaria tasarım sistemi — brand-tokens.json'dan türetildi.
+  Uygulama DARK default (karanlık-öncelikli lüks marka). .light sınıfı açık tema.
+*/
+:root,
+.dark {
+  --color-background: #090A0F; /* Satürn Siyahı */
+  --color-surface:    #131520; /* Derin Kozmos */
+  --color-surface-2:  #1B1E2E;
+  --color-primary:    #D4AF37; /* 24K Bolluk Altını */
+  --color-accent:     #E7C766;
+  --color-secondary:  #2A2D45;
+  --color-text:       #F5F3EC;
+  --color-muted:      #9A9AA8;
+  --color-border:     #26283A;
+  --color-on-primary: #090A0F;
+}
+
+.light {
+  --color-background: #F5F3EC;
+  --color-surface:    #FFFFFF;
+  --color-surface-2:  #F5F3EC;
+  --color-primary:    #B8952E; /* AA metin için koyultulmuş altın */
+  --color-accent:     #D4AF37;
+  --color-secondary:  #E4E0D2;
+  --color-text:       #090A0F;
+  --color-muted:      #6B6B58;
+  --color-border:     #E0DCCB;
+  --color-on-primary: #090A0F;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+
+/* Altın metin — hafif letter-spacing (lüks his) */
+.text-gold {
+  color: var(--color-primary);
+  letter-spacing: 0.02em;
+}

@@ -1,0 +1,98 @@
+import { NextRequest, NextResponse } from "next/server";
+import type { DesignApiResponse, Selections } from "@/lib/types";
+import { moderateText } from "@/lib/server/moderation";
+import { enrichPrompt } from "@/lib/server/enrich";
+import { renderJewelry } from "@/lib/server/render";
+import { getMerchant, updateMerchant, isDomainAllowed, resolveHint, resolveLabel } from "@/lib/server/store";
+
+/**
+ * Design pipeline (backend-plan.md §2):
+ * validate → (origin/domain) → moderate → enrich (gpt-4o-mini) → render (Flux.1 Dev [+LoRA]) → return.
+ * Anahtarlar YALNIZCA burada (server); widget'a asla sızmaz.
+ */
+export async function POST(req: NextRequest): Promise<NextResponse<DesignApiResponse>> {
+  let body: Partial<Selections> & { merchantId?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "Geçersiz istek." }, { status: 400 });
+  }
+
+  const merchantId = body.merchantId ?? "demo";
+  const merchant = getMerchant(merchantId);
+  if (!merchant) {
+    return NextResponse.json({ ok: false, error: "Merchant bulunamadı." }, { status: 404 });
+  }
+
+  // Origin/domain kontrolü (defense-in-depth; asıl enforcement frame-ancestors CSP).
+  const originHost = hostFrom(req.headers.get("origin") ?? req.headers.get("referer"));
+  if (!isDomainAllowed(merchantId, originHost)) {
+    return NextResponse.json({ ok: false, error: "Bu domain yetkili değil." }, { status: 403 });
+  }
+
+  // Maliyet limiti (backend-plan.md §6): kredi kontrolü.
+  if (merchant.credits <= 0) {
+    return NextResponse.json({ ok: false, error: "Render krediniz tükendi." }, { status: 402 });
+  }
+
+  // VALIDATE
+  const sel: Selections = {
+    metal: body.metal ?? null,
+    style: body.style ?? null,
+    stone: body.stone ?? null,
+    freeText: (body.freeText ?? "").slice(0, 500),
+  };
+  if (!sel.metal || !sel.style || !sel.stone) {
+    return NextResponse.json(
+      { ok: false, error: "Metal, stil ve taş seçimi zorunlu." },
+      { status: 400 },
+    );
+  }
+
+  // MODERATION (giriş, fail-closed)
+  if (process.env.MODERATION_ENABLED !== "false" && sel.freeText) {
+    const mod = moderateText(sel.freeText);
+    if (!mod.allowed) {
+      return NextResponse.json({ ok: false, error: mod.reason }, { status: 422 });
+    }
+  }
+
+  try {
+    // Hint/label'ları merchant setinden çöz (custom seçenekler dahil — M3)
+    const resolved = {
+      metalHint: resolveHint(merchantId, "metal", sel.metal),
+      styleHint: resolveHint(merchantId, "style", sel.style),
+      stoneHint: resolveHint(merchantId, "stone", sel.stone),
+      metalLabel: resolveLabel(merchantId, "metal", sel.metal),
+      styleLabel: resolveLabel(merchantId, "style", sel.style),
+      stoneLabel: resolveLabel(merchantId, "stone", sel.stone),
+    };
+
+    // ENRICH (gpt-4o-mini → mock fallback)
+    const enriched = await enrichPrompt(sel, resolved);
+    // RENDER (Flux.1 Dev [+ marka LoRA] → mock fallback)
+    const render = await renderJewelry(enriched, {
+      count: 2,
+      loraId: merchant.activeLoraId ?? undefined,
+    });
+
+    // Kredi düş (varyasyon başına 1) — maliyet görünürlüğü (M1/M6).
+    updateMerchant(merchantId, { credits: Math.max(0, merchant.credits - render.images.length) });
+
+    return NextResponse.json({ ok: true, enriched, render });
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Render sırasında beklenmeyen bir hata oluştu." },
+      { status: 500 },
+    );
+  }
+}
+
+function hostFrom(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    return new URL(value).hostname;
+  } catch {
+    return null;
+  }
+}
