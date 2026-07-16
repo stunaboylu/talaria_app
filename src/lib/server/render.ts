@@ -2,8 +2,13 @@ import "server-only";
 import type { EnrichedPrompt, RenderResult, RenderImage } from "@/lib/types";
 
 /**
- * 2D takı render'ı. Birincil: Fal.ai Flux.1 Dev. Premium'da marka LoRA (loraId) eklenir.
- * Anahtar yoksa: markalı SVG placeholder (mock) — uygulama anahtarsız da çalışır/demo edilir.
+ * 2D takı render'ı. Sağlayıcı önceliği:
+ *   1) Google Gemini "Nano Banana" (gemini-2.5-flash-image) — GEMINI_API_KEY
+ *   2) Fal.ai Flux.1 Dev (+ premium marka LoRA) — FAL_KEY
+ *   3) Markalı SVG placeholder (mock) — anahtar yoksa
+ *
+ * Not: Marka LoRA yalnızca Fal yolunda geçerlidir (Gemini LoRA almaz); Gemini'de marka
+ * tutarlılığı prompt (+ ileride Brand Guidelines RAG) üzerinden sağlanır.
  */
 export async function renderJewelry(
   enriched: EnrichedPrompt,
@@ -12,42 +17,86 @@ export async function renderJewelry(
   const maxVariations = Number(process.env.RENDER_MAX_VARIATIONS ?? 4);
   const count = Math.min(Math.max(opts.count ?? 2, 1), maxVariations); // guardrail: count sınırı
 
-  const falKey = process.env.FAL_KEY;
-  if (!falKey) {
-    return mockRender(enriched, count);
+  if (process.env.GEMINI_API_KEY) {
+    const r = await renderGemini(enriched, count, process.env.GEMINI_API_KEY);
+    if (r) return r;
+  }
+  if (process.env.FAL_KEY) {
+    const r = await renderFal(enriched, count, opts.loraId, process.env.FAL_KEY);
+    if (r) return r;
+  }
+  return mockRender(enriched, count);
+}
+
+/** Gemini 2.5 Flash Image (Nano Banana). count kadar paralel çağrı → varyasyon. */
+async function renderGemini(
+  enriched: EnrichedPrompt,
+  count: number,
+  apiKey: string,
+): Promise<RenderResult | null> {
+  const endpoint =
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent";
+
+  async function one(variant: number): Promise<RenderImage | null> {
+    try {
+      const prompt =
+        `${enriched.prompt}\n\nNegatif (kaçın): ${enriched.negativePrompt}.` +
+        (variant > 1 ? `\nAlternatif kompozisyon #${variant}.` : "");
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseModalities: ["IMAGE"] },
+        }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts ?? [];
+      const img = parts.find((p: { inlineData?: { data?: string } }) => p?.inlineData?.data);
+      if (!img) return null;
+      const mime = img.inlineData.mimeType || "image/png";
+      return { url: `data:${mime};base64,${img.inlineData.data}`, seed: variant };
+    } catch {
+      return null;
+    }
   }
 
+  const images = (await Promise.all(
+    Array.from({ length: count }, (_, i) => one(i + 1)),
+  )).filter(Boolean) as RenderImage[];
+
+  if (images.length === 0) return null; // → çağıran mock'a düşer
+  return { images, cost: images.length * 0.039, mock: false }; // maliyet tahmini
+}
+
+/** Fal.ai Flux.1 Dev (+ opsiyonel marka LoRA). */
+async function renderFal(
+  enriched: EnrichedPrompt,
+  count: number,
+  loraId: string | undefined,
+  falKey: string,
+): Promise<RenderResult | null> {
   try {
     const res = await fetch("https://fal.run/fal-ai/flux/dev", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Key ${falKey}`,
-      },
+      headers: { "Content-Type": "application/json", Authorization: `Key ${falKey}` },
       body: JSON.stringify({
         prompt: enriched.prompt,
         image_size: "square_hd",
         num_images: count,
-        // Premium LoRA (backend-plan.md): loraId varsa markaya özel tasarım genetiği.
-        ...(opts.loraId ? { loras: [{ path: opts.loraId, scale: 0.9 }] } : {}),
+        ...(loraId ? { loras: [{ path: loraId, scale: 0.9 }] } : {}),
       }),
     });
-
-    if (!res.ok) throw new Error(`Fal ${res.status}`);
+    if (!res.ok) return null;
     const data = await res.json();
     const images: RenderImage[] = (data.images ?? []).map(
-      (img: { url: string }, i: number) => ({
-        url: img.url,
-        seed: Number(data.seed ?? 0) + i,
-      }),
+      (img: { url: string }, i: number) => ({ url: img.url, seed: Number(data.seed ?? 0) + i }),
     );
-    if (images.length === 0) throw new Error("Fal boş sonuç");
-
-    // Kaba maliyet tahmini (backend-plan.md §7) — gerçekte sağlayıcı faturasından.
+    if (images.length === 0) return null;
     return { images, cost: count * 0.025, mock: false };
   } catch {
-    // Fallback (backend-plan.md §6): mock render, akış kırılmaz.
-    return mockRender(enriched, count);
+    return null;
   }
 }
 
@@ -70,7 +119,7 @@ function svgDataUri(enriched: EnrichedPrompt, variant: number): string {
   <text x="256" y="360" fill="#F5F3EC" font-family="Georgia, serif" font-size="26" text-anchor="middle">${escapeXml(style)} · ${escapeXml(stone)}</text>
   <text x="256" y="392" fill="#9A9AA8" font-family="Inter, sans-serif" font-size="16" text-anchor="middle">${escapeXml(metal)}</text>
   <text x="256" y="452" fill="#D4AF37" font-family="Georgia, serif" font-size="14" letter-spacing="2" text-anchor="middle">TALARIA · Varyasyon ${variant}</text>
-  <text x="256" y="478" fill="#9A9AA8" font-family="Inter, sans-serif" font-size="11" text-anchor="middle">mock render (FAL_KEY yok)</text>
+  <text x="256" y="478" fill="#9A9AA8" font-family="Inter, sans-serif" font-size="11" text-anchor="middle">mock render (API anahtarı yok)</text>
 </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
