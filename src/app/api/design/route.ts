@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { DesignApiResponse, Selections } from "@/lib/types";
 import { moderateText } from "@/lib/server/moderation";
-import { enrichPrompt } from "@/lib/server/enrich";
-import { renderJewelry } from "@/lib/server/render";
+import { runDesignPipeline } from "@/lib/server/backend";
 import { getMerchant, updateMerchant, isDomainAllowed, resolveHint, resolveLabel, getGuidelines } from "@/lib/server/store";
 import { retrieve, retrieveByVectors } from "@/lib/rag";
 import { embedOne } from "@/lib/server/embed";
@@ -85,13 +84,14 @@ export async function POST(req: NextRequest): Promise<NextResponse<DesignApiResp
     }
     const brandContext = hits.length ? hits.map((h) => h.text).join(" • ") : undefined;
 
-    // ENRICH (Gemini → mock fallback), marka rehberi enjekte edilir
-    const enriched = await enrichPrompt(sel, resolved, brandContext);
-    // RENDER (Flux.1 Dev [+ marka LoRA] → mock fallback)
-    const render = await renderJewelry(enriched, {
-      count: 2,
-      loraId: merchant.activeLoraId ?? undefined,
-    });
+    // AI işini FastAPI backend'e devret (enrich + render); erişilemezse yerel fallback.
+    const result = await runDesignPipeline(
+      sel, resolved, brandContext, merchant.activeLoraId ?? undefined,
+    );
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 422 });
+    }
+    const { enriched, render } = result;
 
     // Kredi düş (varyasyon başına 1) — maliyet görünürlüğü (M1/M6).
     updateMerchant(merchantId, { credits: Math.max(0, merchant.credits - render.images.length) });

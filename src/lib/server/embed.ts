@@ -9,8 +9,29 @@ const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODE
 const BATCH = 100;
 
 export async function embedTexts(texts: string[]): Promise<number[][] | null> {
+  if (texts.length === 0) return null;
+
+  // Önce FastAPI backend'i tüket (AI proxy orada); erişilemezse yerel Gemini'ye düş.
+  const api = process.env.TALARIA_API_URL;
+  if (api) {
+    try {
+      const res = await fetch(`${api}/embed`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texts }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.ok && d.embeddings) return d.embeddings;
+        if (d.ok === false) return null; // servis çalıştı ama embedding üretemedi
+      }
+    } catch {
+      // ağ hatası → yerel Gemini
+    }
+  }
+
   const key = process.env.GEMINI_API_KEY;
-  if (!key || texts.length === 0) return null;
+  if (!key) return null;
 
   const out: number[][] = [];
   try {
