@@ -3,8 +3,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 
 const PLANS = [
-  { name: "Standart", price: "₺2.900/ay", features: ["Guided widget", "Sınırsız tasarım", "500 render/ay", "Design Feed"], cta: "Başla", featured: false },
-  { name: "Premium", price: "₺7.900/ay", features: ["Standart + her şey", "2.000 render/ay", "Brand Genetics (LoRA)", "Öncelikli render"], cta: "Premium'a Geç", featured: true },
+  { name: "Standart", price: "€99/ay", features: ["Guided widget", "Sınırsız tasarım", "500 render/ay", "Design Feed"], cta: "Başla", featured: false },
+  { name: "Premium", price: "€249/ay", features: ["Standart + her şey", "2.000 render/ay", "Brand Genetics (LoRA)", "Öncelikli render"], cta: "Premium'a Geç", featured: true },
   { name: "Enterprise", price: "Görüşelim", features: ["Premium + her şey", "SLA + SSO", "RBAC & yönetişim", "Özel maliyet modeli"], cta: "İletişime Geç", featured: false },
 ];
 

@@ -28,9 +28,9 @@ export async function runDesignPipeline(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          metal: sel.metal, style: sel.style, stone: sel.stone,
-          metal_hint: resolved.metalHint, style_hint: resolved.styleHint, stone_hint: resolved.stoneHint,
-          metal_label: resolved.metalLabel, style_label: resolved.styleLabel, stone_label: resolved.stoneLabel,
+          type: sel.type, metal: sel.metal, style: sel.style, stone: sel.stone,
+          type_hint: resolved.typeHint, metal_hint: resolved.metalHint, style_hint: resolved.styleHint, stone_hint: resolved.stoneHint,
+          type_label: resolved.typeLabel, metal_label: resolved.metalLabel, style_label: resolved.styleLabel, stone_label: resolved.stoneLabel,
           free_text: sel.freeText, brand_context: brandContext ?? null,
           count: 2, lora_id: loraId ?? null,
         }),

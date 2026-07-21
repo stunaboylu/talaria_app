@@ -12,7 +12,7 @@ export default function StudioSettingsPage() {
     <>
       <PageHeader
         title="Studio Ayarları"
-        subtitle="Son tüketicinin göreceği metal / stil / taş seçeneklerini yönet. Özel seçenek ekleyebilirsin."
+        subtitle="Son tüketicinin göreceği tür / metal / stil / taş seçeneklerini yönet. Tür adımını tümüyle aç/kapat, taşsız seçeneğini yönet, özel seçenek ekle."
       />
       <OptionSetEditor merchantId={MERCHANT_ID} initialSets={sets} />
     </>

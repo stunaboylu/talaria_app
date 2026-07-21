@@ -6,7 +6,7 @@ import { StatusBadge } from "./widgets";
 import type { Lead } from "@/lib/server/store";
 
 // Feed page'te server-side çözülen görünüm etiketleri (custom seçenekler dahil).
-type LeadView = Lead & { labels: { metal: string; style: string; stone: string } };
+type LeadView = Lead & { labels: { type: string; metal: string; style: string; stone: string } };
 
 export function FeedList({ leads }: { leads: LeadView[] }) {
   const [selected, setSelected] = useState<LeadView | null>(leads[0] ?? null);
@@ -53,6 +53,7 @@ export function FeedList({ leads }: { leads: LeadView[] }) {
           <p className="mt-1 text-sm text-gold">{selected.contact}</p>
 
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            {selected.spec.type && <Detail k="Tür" v={selected.labels.type} />}
             <Detail k="Metal" v={selected.labels.metal} />
             <Detail k="Stil" v={selected.labels.style} />
             <Detail k="Taş" v={selected.labels.stone} />

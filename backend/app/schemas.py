@@ -4,12 +4,15 @@ from pydantic import BaseModel, Field
 
 # ---- Enrich (prompt enhancer) ----
 class EnrichRequest(BaseModel):
+    type_hint: str = ""   # takı türü (necklace/ring/earrings/set); boşsa jenerik konu
     metal_hint: str = ""
     style_hint: str = ""
     stone_hint: str = ""
+    type_label: str = "—"
     metal_label: str = "—"
     style_label: str = "—"
     stone_label: str = "—"
+    stoneless: bool = False  # kullanıcı "Taşsız" seçtiyse taş ekleme
     free_text: str = ""
     brand_context: str | None = None  # Brand Guidelines RAG'dan enjekte edilen kurallar
 
@@ -51,12 +54,15 @@ class RenderResult(BaseModel):
 
 # ---- Design (full pipeline) ----
 class DesignRequest(BaseModel):
+    type: str | None = None
     metal: str | None = None
     style: str | None = None
     stone: str | None = None
+    type_hint: str = ""
     metal_hint: str = ""
     style_hint: str = ""
     stone_hint: str = ""
+    type_label: str = "—"
     metal_label: str = "—"
     style_label: str = "—"
     stone_label: str = "—"

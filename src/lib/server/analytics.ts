@@ -1,6 +1,7 @@
 import "server-only";
 import { listEvents, type EventType } from "./store";
 import { CATALOG } from "@/lib/catalog";
+import { variableCostPerRequest } from "./costs";
 
 /**
  * Analytics aggregation (product-spec.md M6). Gerçek event'leri (store) 30-günlük
@@ -18,7 +19,7 @@ export interface Analytics {
 
 // Sentetik baseline (son 30 gün) — funnel aşamaları azalan.
 const BASELINE_FUNNEL: Record<string, number> = {
-  chatbox_open: 1180, widget_open: 1000, step_metal: 820, step_style: 690,
+  chatbox_open: 1180, widget_open: 1000, step_type: 910, step_metal: 820, step_style: 690,
   step_stone: 610, render_done: 540, lead_created: 74,
 };
 
@@ -32,6 +33,7 @@ const BASELINE_CHOICES: Record<string, Record<string, number>> = {
 const FUNNEL_LABELS: { key: EventType; label: string }[] = [
   { key: "chatbox_open", label: "Baloncuk" },
   { key: "widget_open", label: "Açılış" },
+  { key: "step_type", label: "Tür" },
   { key: "step_metal", label: "Metal" },
   { key: "step_style", label: "Stil" },
   { key: "step_stone", label: "Taş" },
@@ -67,7 +69,8 @@ export function getAnalytics(merchantId: string): Analytics {
 
   const renders = funnel.find((f) => f.key === "render_done")!.count;
   const leads = funnel.find((f) => f.key === "lead_created")!.count;
-  const AVG_RENDER_COST = 0.025 * 2; // istek başı ~2 varyasyon (backend-plan §7)
+  // EUR, GCP dahil: Gemini render (~2 varyasyon) + Cloud Run + egress. Bkz. costs.ts.
+  const AVG_RENDER_COST = variableCostPerRequest(2);
   const totalCost = Number((renders * AVG_RENDER_COST).toFixed(2));
   const costPerLead = leads > 0 ? Number((totalCost / leads).toFixed(2)) : 0;
 

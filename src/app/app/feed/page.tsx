@@ -10,6 +10,7 @@ export default function FeedPage() {
   const leads = listLeads(MERCHANT_ID).map((l) => ({
     ...l,
     labels: {
+      type: resolveLabel(MERCHANT_ID, "type", l.spec.type),
       metal: resolveLabel(MERCHANT_ID, "metal", l.spec.metal),
       style: resolveLabel(MERCHANT_ID, "style", l.spec.style),
       stone: resolveLabel(MERCHANT_ID, "stone", l.spec.stone),

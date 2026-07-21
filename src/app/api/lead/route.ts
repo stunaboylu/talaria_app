@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
   }
 
   const spec: Selections = {
+    type: body.spec?.type ?? null,
     metal: body.spec?.metal ?? null,
     style: body.spec?.style ?? null,
     stone: body.spec?.stone ?? null,

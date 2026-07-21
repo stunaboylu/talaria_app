@@ -8,7 +8,7 @@ import { OptionCardGrid } from "./OptionCardGrid";
 import type { OptionSet } from "@/lib/catalog";
 import type { Selections, DesignApiResponse, RenderResult } from "@/lib/types";
 
-const STEP_LABELS = ["Metal", "Stil", "Taş", "Dilek", "Render"];
+type SelectionKey = "type" | "metal" | "style" | "stone";
 
 export function StudioFlow({
   merchantId, merchantName, logoUrl, whiteLabel, optionSets,
@@ -24,9 +24,16 @@ export function StudioFlow({
     if (!id) return "—";
     return optionSets.find((s) => s.key === key)?.options.find((o) => o.id === id)?.label ?? id;
   };
+  // Adım akışı merchant'ın açık setlerinden türetilir (Tür adımı kapalıysa hiç görünmez).
+  const selectionSteps = optionSets;
+  const N = selectionSteps.length; // seçim adımı sayısı
+  const WISH_STEP = N; // serbest dilek
+  const RENDER_STEP = N + 1; // render sonucu
+  const STEP_LABELS = [...selectionSteps.map((s) => s.title), "Dilek", "Render"];
+
   const [step, setStep] = useState(0);
   const [sel, setSel] = useState<Selections>({
-    metal: null, style: null, stone: null, freeText: "",
+    type: null, metal: null, style: null, stone: null, freeText: "",
   });
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<RenderResult | null>(null);
@@ -56,17 +63,13 @@ export function StudioFlow({
 
   useEffect(() => { track("widget_open"); /* eslint-disable-next-line */ }, []);
 
-  const selectionSteps = optionSets; // merchant'a özel: metal, style, stone (enabled)
-  const canNext =
-    (step === 0 && sel.metal) ||
-    (step === 1 && sel.style) ||
-    (step === 2 && sel.stone) ||
-    step === 3;
+  // Seçim adımında ilgili seçim yapıldıysa; dilek adımında her zaman ilerlenebilir.
+  const canNext = step < N ? Boolean(sel[selectionSteps[step].key as SelectionKey]) : true;
 
   async function runRender() {
     setLoading(true);
     setError(null);
-    setStep(4);
+    setStep(RENDER_STEP);
     try {
       const res = await fetch("/api/design", {
         method: "POST",
@@ -78,7 +81,7 @@ export function StudioFlow({
         setError(data.error ?? "Render başarısız oldu.");
       } else {
         setResult(data.render);
-        track("render_done", { metal: sel.metal, style: sel.style, stone: sel.stone });
+        track("render_done", { type: sel.type, metal: sel.metal, style: sel.style, stone: sel.stone });
       }
     } catch {
       setError("Bağlantı hatası. Lütfen tekrar deneyin.");
@@ -89,7 +92,7 @@ export function StudioFlow({
 
   function reset() {
     setStep(0);
-    setSel({ metal: null, style: null, stone: null, freeText: "" });
+    setSel({ type: null, metal: null, style: null, stone: null, freeText: "" });
     setResult(null);
     setError(null);
     setLeadSent(false);
@@ -111,15 +114,15 @@ export function StudioFlow({
         <StepProgress steps={STEP_LABELS} current={step} />
       </div>
 
-      {/* Adım 0-2: guided seçimler */}
-      {step <= 2 && (
+      {/* Guided seçim adımları (merchant'ın açık setleri) */}
+      {step < N && (
         <div>
           <h2 className="font-display text-2xl mb-1">{selectionSteps[step].title}</h2>
           <p className="text-muted mb-4">{selectionSteps[step].subtitle}</p>
           <OptionCardGrid
             ariaLabel={selectionSteps[step].title}
             options={selectionSteps[step].options}
-            value={step === 0 ? sel.metal : step === 1 ? sel.style : sel.stone}
+            value={sel[selectionSteps[step].key as SelectionKey]}
             onChange={(id) =>
               setSel((s) => ({
                 ...s,
@@ -130,8 +133,8 @@ export function StudioFlow({
         </div>
       )}
 
-      {/* Adım 3: serbest dilek (opsiyonel) */}
-      {step === 3 && (
+      {/* Serbest dilek (opsiyonel) */}
+      {step === WISH_STEP && (
         <div>
           <h2 className="font-display text-2xl mb-1">Bir dileğiniz var mı?</h2>
           <p className="text-muted mb-4">
@@ -148,8 +151,8 @@ export function StudioFlow({
         </div>
       )}
 
-      {/* Adım 4: render sonucu */}
-      {step === 4 && (
+      {/* Render sonucu */}
+      {step === RENDER_STEP && (
         <div>
           <h2 className="font-display text-2xl mb-4 text-center">
             {loading ? "Hayaliniz altına dönüşüyor…" : "İşte tasarımınız"}
@@ -214,28 +217,28 @@ export function StudioFlow({
 
       {/* Gezinme */}
       <div className="mt-6 flex items-center justify-between">
-        {step > 0 && step < 4 ? (
+        {step > 0 && step < RENDER_STEP ? (
           <Button variant="ghost" onClick={() => setStep((s) => s - 1)}>Geri</Button>
         ) : <span />}
 
-        {step < 3 && (
+        {step < WISH_STEP && (
           <Button
             variant="primary"
             disabled={!canNext}
             onClick={() => {
-              track(["step_metal", "step_style", "step_stone"][step]);
+              track(`step_${selectionSteps[step].key}`);
               setStep((s) => s + 1);
             }}
           >
             Devam
           </Button>
         )}
-        {step === 3 && (
+        {step === WISH_STEP && (
           <Button variant="primary" onClick={() => { track("step_wish"); runRender(); }}>
             Tasarımı Oluştur
           </Button>
         )}
-        {step === 4 && !loading && (
+        {step === RENDER_STEP && !loading && (
           <Button variant="secondary" onClick={reset}>Yeniden Başla</Button>
         )}
       </div>

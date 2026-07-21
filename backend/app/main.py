@@ -63,8 +63,11 @@ async def design(req: DesignRequest):
             return DesignResponse(ok=False, error=reason)
 
     enriched = await ai.enrich_prompt(EnrichRequest(
+        type_hint=req.type_hint,
         metal_hint=req.metal_hint, style_hint=req.style_hint, stone_hint=req.stone_hint,
+        type_label=req.type_label,
         metal_label=req.metal_label, style_label=req.style_label, stone_label=req.stone_label,
+        stoneless=(req.stone == "none"),
         free_text=req.free_text[:500], brand_context=req.brand_context,
     ))
     render_res = await ai.render_jewelry(enriched, req.count, req.lora_id)

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { addEvent, getMerchant, type EventType } from "@/lib/server/store";
 
 const VALID: EventType[] = [
-  "chatbox_open", "widget_open", "step_metal", "step_style", "step_stone",
+  "chatbox_open", "widget_open", "step_type", "step_metal", "step_style", "step_stone",
   "step_wish", "render_done", "lead_created",
 ];
 
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   }
   // meta yalnızca whitelisted seçim id'leri (PII değil).
   const safeMeta: Record<string, string> = {};
-  for (const k of ["metal", "style", "stone"]) {
+  for (const k of ["type", "metal", "style", "stone"]) {
     if (meta?.[k]) safeMeta[k] = String(meta[k]).slice(0, 40);
   }
   addEvent(merchantId, type, safeMeta);

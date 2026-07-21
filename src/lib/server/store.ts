@@ -12,7 +12,10 @@ import { embedTexts } from "./embed";
  * Not: Serverless'ta süreçler arası paylaşılmaz; tek dev süreçte tutarlıdır.
  */
 
-export type OptionKey = "metal" | "style" | "stone";
+export type OptionKey = "type" | "metal" | "style" | "stone";
+
+/** Bütünüyle kapatılabilen (opsiyonel) setler — çekirdek setler her zaman açık. */
+export const OPTIONAL_SET_KEYS: OptionKey[] = ["type"];
 
 export interface MerchantOption {
   id: string;
@@ -26,6 +29,7 @@ export interface MerchantOptionSet {
   key: OptionKey;
   title: string;
   subtitle: string;
+  enabled: boolean; // set-level: kapalıysa adım widget'ta hiç gösterilmez (yalnızca opsiyonel setler kapatılabilir)
   options: MerchantOption[];
 }
 
@@ -43,12 +47,13 @@ export interface Merchant {
   optionSets: MerchantOptionSet[]; // Studio Ayarları (M3) — merchant'a özel seçenek setleri
 }
 
-/** Varsayılan option setleri (statik CATALOG'dan; hepsi enabled). */
+/** Varsayılan option setleri (statik CATALOG'dan; set ve seçenekler açık). */
 function defaultOptionSets(): MerchantOptionSet[] {
   return CATALOG.map((s) => ({
     key: s.key,
     title: s.title,
     subtitle: s.subtitle,
+    enabled: true,
     options: s.options.map((o) => ({ ...o, enabled: true })),
   }));
 }
@@ -85,7 +90,7 @@ export interface LoraJob {
 }
 
 export type EventType =
-  | "chatbox_open" | "widget_open" | "step_metal" | "step_style" | "step_stone"
+  | "chatbox_open" | "widget_open" | "step_type" | "step_metal" | "step_style" | "step_stone"
   | "step_wish" | "render_done" | "lead_created";
 
 export interface TrackEvent {
@@ -136,7 +141,7 @@ function seed(): DB {
         merchantId: "demo",
         name: "Zeynep A.",
         contact: "ze***ep@example.com",
-        spec: { metal: "rose-gold", style: "vintage", stone: "emerald", freeText: "annemin yüzüğüne benzesin" },
+        spec: { type: "ring", metal: "rose-gold", style: "vintage", stone: "emerald", freeText: "annemin yüzüğüne benzesin" },
         createdAt: "2026-07-14T10:20:00Z",
         status: "new",
       },
@@ -145,7 +150,7 @@ function seed(): DB {
         merchantId: "demo",
         name: "Mert K.",
         contact: "me***@example.com",
-        spec: { metal: "white-gold", style: "solitaire", stone: "diamond", freeText: "" },
+        spec: { type: "ring", metal: "white-gold", style: "solitaire", stone: "diamond", freeText: "" },
         createdAt: "2026-07-13T16:05:00Z",
         status: "contacted",
       },
@@ -313,10 +318,21 @@ export function getGuidelines(merchantId: string) {
 export function getOptionSets(merchantId: string): MerchantOptionSet[] | undefined {
   return getMerchant(merchantId)?.optionSets;
 }
-/** Widget için: yalnızca enabled seçenekler. */
+/** Widget için: yalnızca açık setler ve içlerindeki açık seçenekler. */
 export function enabledOptionSets(merchantId: string): MerchantOptionSet[] {
   const sets = getOptionSets(merchantId) ?? [];
-  return sets.map((s) => ({ ...s, options: s.options.filter((o) => o.enabled) }));
+  return sets
+    .filter((s) => s.enabled)
+    .map((s) => ({ ...s, options: s.options.filter((o) => o.enabled) }))
+    .filter((s) => s.options.length > 0);
+}
+/** Set-level aç/kapat — yalnızca opsiyonel setlerde (çekirdek setler her zaman açık kalır). */
+export function toggleSet(merchantId: string, key: OptionKey, enabled: boolean): boolean {
+  if (!OPTIONAL_SET_KEYS.includes(key)) return false;
+  const set = getOptionSets(merchantId)?.find((s) => s.key === key);
+  if (!set) return false;
+  set.enabled = enabled;
+  return true;
 }
 export function toggleOption(merchantId: string, key: OptionKey, optionId: string, enabled: boolean): boolean {
   const set = getOptionSets(merchantId)?.find((s) => s.key === key);
