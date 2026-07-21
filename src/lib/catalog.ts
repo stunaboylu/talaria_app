@@ -12,13 +12,27 @@ export interface Option {
 }
 
 export interface OptionSet {
-  key: "metal" | "style" | "stone";
+  key: "type" | "metal" | "style" | "stone";
   title: string;
   subtitle: string;
   options: Option[];
 }
 
+/** Taşsız seçeneğinin sabit id'si — prompt kurgusunda "taş yok" sinyali olarak kullanılır. */
+export const STONELESS_ID = "none";
+
 export const CATALOG: OptionSet[] = [
+  {
+    key: "type",
+    title: "Tür",
+    subtitle: "Hangi takıyı hayal ediyorsunuz?",
+    options: [
+      { id: "necklace", label: "Kolye", hint: "necklace", emoji: "📿" },
+      { id: "ring", label: "Yüzük", hint: "ring", emoji: "💍" },
+      { id: "earring", label: "Küpe", hint: "pair of matching earrings", emoji: "👂" },
+      { id: "set", label: "Set", hint: "matching jewelry set — necklace, ring and earrings", emoji: "🎁" },
+    ],
+  },
   {
     key: "metal",
     title: "Metal",
@@ -44,12 +58,13 @@ export const CATALOG: OptionSet[] = [
   {
     key: "stone",
     title: "Taş",
-    subtitle: "Işığı taşıyacak taşı seçin.",
+    subtitle: "Işığı taşıyacak taşı seçin — ya da taşsız bırakın.",
     options: [
       { id: "diamond", label: "Pırlanta", hint: "brilliant-cut diamond", emoji: "💎" },
       { id: "emerald", label: "Zümrüt", hint: "emerald-cut green emerald", emoji: "🟢" },
       { id: "sapphire", label: "Safir", hint: "deep blue sapphire", emoji: "🔵" },
       { id: "ruby", label: "Yakut", hint: "vivid red ruby", emoji: "🔴" },
+      { id: STONELESS_ID, label: "Taşsız", hint: "plain polished metal, no gemstone", emoji: "◻️" },
     ],
   },
 ];

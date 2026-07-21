@@ -1,6 +1,7 @@
 /** Talaria — paylaşılan tipler (widget ↔ API sözleşmesi). */
 
 export interface Selections {
+  type: string | null; // takı türü (kolye/yüzük/küpe/set) — Tür adımı kapalıysa null
   metal: string | null;
   style: string | null;
   stone: string | null;

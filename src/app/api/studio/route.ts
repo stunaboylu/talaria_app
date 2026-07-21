@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  getMerchant, getOptionSets, toggleOption, addCustomOption, type OptionKey,
+  getMerchant, getOptionSets, toggleOption, toggleSet, addCustomOption, type OptionKey,
 } from "@/lib/server/store";
 
-const KEYS: OptionKey[] = ["metal", "style", "stone"];
+const KEYS: OptionKey[] = ["type", "metal", "style", "stone"];
 
 /** Studio Ayarları (M3): seçenek aç/kapat + özel seçenek ekle. Prod'da merchant auth arkasında. */
 export async function POST(req: NextRequest) {
@@ -16,7 +16,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Geçersiz set." }, { status: 400 });
   }
 
-  if (action === "toggle") {
+  if (action === "toggleSet") {
+    // Set-level aç/kapat (yalnızca opsiyonel setler — örn. Tür adımı).
+    const ok = toggleSet(merchantId, key, !!body.enabled);
+    if (!ok) return NextResponse.json({ ok: false, error: "Bu set tamamen kapatılamaz." }, { status: 400 });
+  } else if (action === "toggle") {
     const ok = toggleOption(merchantId, key, body.optionId, !!body.enabled);
     if (!ok) return NextResponse.json({ ok: false, error: "Seçenek bulunamadı." }, { status: 404 });
     // En az bir seçenek açık kalmalı (widget boş kalmasın)

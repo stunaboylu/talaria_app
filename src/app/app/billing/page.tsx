@@ -12,9 +12,9 @@ const PLAN_LABEL: Record<string, string> = { standart: "Standart", premium: "Pre
 const PLAN_QUOTA: Record<string, number> = { standart: 500, premium: 2000, enterprise: 10000 };
 
 const INVOICES = [
-  { id: "TAL-2026-07", date: "01.07.2026", amount: "₺7.900", status: "Ödendi" },
-  { id: "TAL-2026-06", date: "01.06.2026", amount: "₺7.900", status: "Ödendi" },
-  { id: "TAL-2026-05", date: "01.05.2026", amount: "₺7.900", status: "Ödendi" },
+  { id: "TAL-2026-07", date: "01.07.2026", amount: "€249", status: "Ödendi" },
+  { id: "TAL-2026-06", date: "01.06.2026", amount: "€249", status: "Ödendi" },
+  { id: "TAL-2026-05", date: "01.05.2026", amount: "€249", status: "Ödendi" },
 ];
 
 export default function BillingPage() {
@@ -52,8 +52,8 @@ export default function BillingPage() {
             <div className={pct > 85 ? "h-full rounded-pill bg-primary" : "h-full rounded-pill bg-accent"} style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-            <div><p className="text-muted">Tahmini maliyet</p><p className="text-gold">${a.cost.totalCost}</p></div>
-            <div><p className="text-muted">Lead başına</p><p className="text-gold">${a.cost.costPerLead}</p></div>
+            <div><p className="text-muted">Tahmini maliyet</p><p className="text-gold">€{a.cost.totalCost}</p></div>
+            <div><p className="text-muted">Lead başına</p><p className="text-gold">€{a.cost.costPerLead}</p></div>
           </div>
         </Card>
       </div>

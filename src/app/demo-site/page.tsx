@@ -6,10 +6,10 @@
 export const metadata = { title: "Élégance Kuyumcu — Demo" };
 
 const PRODUCTS = [
-  { name: "Solitaire Yüzük", price: "₺48.000", emoji: "💍" },
-  { name: "Zümrüt Kolye", price: "₺72.500", emoji: "💚" },
-  { name: "Pırlanta Küpe", price: "₺36.900", emoji: "💎" },
-  { name: "Altın Bileklik", price: "₺29.000", emoji: "✨" },
+  { name: "Solitaire Yüzük", price: "€1.490", emoji: "💍" },
+  { name: "Zümrüt Kolye", price: "€2.190", emoji: "💚" },
+  { name: "Pırlanta Küpe", price: "€1.090", emoji: "💎" },
+  { name: "Altın Bileklik", price: "€890", emoji: "✨" },
 ];
 
 export default function DemoSite() {

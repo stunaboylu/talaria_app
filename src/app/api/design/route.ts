@@ -38,6 +38,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<DesignApiResp
 
   // VALIDATE
   const sel: Selections = {
+    type: body.type ?? null, // Tür adımı opsiyonel (merchant kapatmış olabilir)
     metal: body.metal ?? null,
     style: body.style ?? null,
     stone: body.stone ?? null,
@@ -61,9 +62,11 @@ export async function POST(req: NextRequest): Promise<NextResponse<DesignApiResp
   try {
     // Hint/label'ları merchant setinden çöz (custom seçenekler dahil — M3)
     const resolved = {
+      typeHint: resolveHint(merchantId, "type", sel.type),
       metalHint: resolveHint(merchantId, "metal", sel.metal),
       styleHint: resolveHint(merchantId, "style", sel.style),
       stoneHint: resolveHint(merchantId, "stone", sel.stone),
+      typeLabel: resolveLabel(merchantId, "type", sel.type),
       metalLabel: resolveLabel(merchantId, "metal", sel.metal),
       styleLabel: resolveLabel(merchantId, "style", sel.style),
       stoneLabel: resolveLabel(merchantId, "stone", sel.stone),

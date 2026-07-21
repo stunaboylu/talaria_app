@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import type { MerchantOptionSet, OptionKey } from "@/lib/server/store";
+import { OPTIONAL_SET_KEYS, type MerchantOptionSet } from "@/lib/server/store";
 
 export function OptionSetEditor({
   merchantId, initialSets,
@@ -57,15 +57,46 @@ function SetCard({
   const [hint, setHint] = useState("");
   const [emoji, setEmoji] = useState("");
   const enabledCount = set.options.filter((o) => o.enabled).length;
+  // Yalnızca opsiyonel setler (örn. Tür adımı) bütünüyle kapatılabilir.
+  const optional = OPTIONAL_SET_KEYS.includes(set.key);
+  const setOff = optional && !set.enabled;
 
   return (
     <Card>
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="font-display text-xl">{set.title}</h2>
-        <span className="text-xs text-muted">{enabledCount}/{set.options.length} açık</span>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h2 className="font-display text-xl">{set.title}</h2>
+          {optional && (
+            <span className={`rounded-pill border px-2 text-[10px] ${setOff ? "border-border text-muted" : "border-primary/40 text-primary"}`}>
+              {setOff ? "adım kapalı" : "opsiyonel adım"}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted">{enabledCount}/{set.options.length} açık</span>
+          {optional && (
+            // Set-level aç/kapat: tüm adımı widget'tan kaldırır/geri getirir.
+            <button
+              role="switch"
+              aria-checked={set.enabled}
+              aria-label={`${set.title} adımını ${set.enabled ? "kapat" : "aç"}`}
+              disabled={busy}
+              onClick={() => onCall({ action: "toggleSet", key: set.key, enabled: !set.enabled })}
+              className={`relative h-6 w-11 shrink-0 rounded-pill transition-colors ${set.enabled ? "bg-primary" : "bg-border"}`}
+            >
+              <span className={`absolute top-0.5 h-5 w-5 rounded-pill bg-background transition-all ${set.enabled ? "left-[22px]" : "left-0.5"}`} />
+            </button>
+          )}
+        </div>
       </div>
 
-      <ul className="flex flex-col gap-2">
+      {setOff && (
+        <p className="mb-3 rounded-button border border-border bg-surface-2 p-2 text-xs text-muted">
+          Bu adım kapalı — son tüketici widget’ta görmez. Seçenekleri düzenlemek için adımı yeniden açın.
+        </p>
+      )}
+
+      <ul className={`flex flex-col gap-2 ${setOff ? "pointer-events-none opacity-50" : ""}`}>
         {set.options.map((o) => (
           <li key={o.id} className="flex items-center gap-3 rounded-button border border-border bg-surface-2 px-3 py-2">
             <span className="text-xl" aria-hidden>{o.emoji}</span>
@@ -92,7 +123,7 @@ function SetCard({
       </ul>
 
       {/* Özel seçenek ekle */}
-      <div className="mt-3 grid gap-2 sm:grid-cols-[auto_1fr_1.5fr_auto]">
+      <div className={`mt-3 grid gap-2 sm:grid-cols-[auto_1fr_1.5fr_auto] ${setOff ? "pointer-events-none opacity-50" : ""}`}>
         <input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="◆" maxLength={4}
           className="w-14 rounded-button bg-surface-2 border border-border p-2 text-center text-text focus:outline-none focus:ring-2 focus:ring-primary" />
         <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Etiket (örn: Antik Altın)"
